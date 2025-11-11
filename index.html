@@ -1,0 +1,608 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎰</text></svg>">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Roleta Premiada - Dannilo Sobrancelhas</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- React Libraries -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+    <!-- Babel Standalone for JSX/TSX compilation in the browser -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <style>
+      /* Global Styles & Animations */
+      body {
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        background-color: #000;
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+          'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
+          sans-serif;
+      }
+      
+      @keyframes light-rays {
+        0%, 100% { background-position: 0% 50%; }
+        50% { background-position: 100% 50%; }
+      }
+      .animated-bg {
+        background: radial-gradient(ellipse at center, rgba(118, 91, 14, 0.2) 0%, rgba(0,0,0,0) 70%);
+        animation: light-rays 10s ease-in-out infinite;
+      }
+
+      @keyframes spin-lights { 
+        from{ transform: rotate(0deg); } 
+        to{ transform: rotate(360deg); } 
+      }
+      @keyframes spin-lights-reverse { 
+        from{ transform: rotate(0deg); } 
+        to{ transform: rotate(-360deg); } 
+      }
+      .casino-lights::before, .casino-lights::after {
+        content: ""; 
+        position: absolute; 
+        inset: -15px; 
+        border-radius: 50%;
+        background: conic-gradient(from 0deg, gold 0 10deg, transparent 10deg 20deg);
+        mask: radial-gradient(closest-side, transparent 96%, black 97%);
+        animation: spin-lights 4s linear infinite;
+        filter: blur(3px);
+      }
+      .casino-lights::after {
+        inset: -25px;
+        animation-name: spin-lights-reverse;
+        animation-duration: 6s;
+        opacity: 0.8;
+        filter: blur(5px) saturate(1.5);
+        background: conic-gradient(from 10deg, #FFD700 0 8deg, transparent 8deg 18deg);
+      }
+      
+      @keyframes fade-in-down {
+        0% { opacity: 0; transform: translateY(-20px); }
+        100% { opacity: 1; transform: translateY(0); }
+      }
+      .animate-fade-in-down { animation: fade-in-down 0.5s ease-out forwards; }
+      
+      @keyframes fade-in-scale {
+        0% { opacity: 0; transform: scale(0.8); }
+        100% { opacity: 1; transform: scale(1); }
+      }
+      .animate-fade-in-scale {
+        animation: fade-in-scale 0.3s ease-out forwards;
+      }
+
+      @keyframes title-glow {
+        0%, 100% { text-shadow: 0 0 12px rgba(255,215,0,0.25), 0 0 20px rgba(255,215,0,0.2); }
+        50% { text-shadow: 0 0 20px rgba(255,215,0,0.5), 0 0 35px rgba(255,215,0,0.4); }
+      }
+      .animate-title-glow {
+          animation: title-glow 3s ease-in-out infinite;
+      }
+
+      @keyframes button-pulse {
+        0% { transform: scale(1.05); box-shadow: 0 8px 20px rgba(255,215,0,0.22), 0 0 15px rgba(255,215,0,0.2); }
+        50% { transform: scale(1.08); box-shadow: 0 12px 30px rgba(255,215,0,0.4), 0 0 30px rgba(255,215,0,0.3); }
+        100% { transform: scale(1.05); box-shadow: 0 8px 20px rgba(255,215,0,0.22), 0 0 15px rgba(255,215,0,0.2); }
+      }
+      .animate-button-pulse:not(:disabled) {
+          animation: button-pulse 2s ease-in-out infinite;
+      }
+
+      @keyframes marker-pulse {
+        0%, 100% { filter: drop-shadow(0 6px 8px rgba(0,0,0,0.5)) drop-shadow(0 0 5px gold); }
+        50% { filter: drop-shadow(0 6px 8px rgba(0,0,0,0.5)) drop-shadow(0 0 15px gold) drop-shadow(0 0 25px gold); }
+      }
+      .animate-marker-pulse {
+          animation: marker-pulse 1.5s ease-in-out infinite;
+      }
+    </style>
+</head>
+<body>
+    <noscript>Você precisa habilitar o JavaScript para rodar esta aplicação.</noscript>
+    <div id="root"></div>
+
+    <script>
+      // ==========================================================
+      // ADICIONE AQUI SEU ID DO BIN E A CHAVE SECRETA DO JSONBIN.IO
+      // WARNING: Em produção, a chave secreta NÃO deve ser exposta diretamente no frontend!
+      // Considere usar um proxy de backend para lidar com chaves de API com segurança.
+      // ==========================================================
+      window.JSONBIN_BIN_ID = "6912a707d0ea881f40e0e9b4"; // SUBSTITUA PELO SEU BIN ID
+      window.JSONBIN_SECRET_KEY = "$2a$10$RxtN.VwYLRsGcmoCji08oeL2di9W0D4tyrBZe/vIV77N665ALQ9Vi"; // SUBSTITUA PELA SUA CHAVE SECRETA (Master Key)
+    </script>
+
+    <script type="text/babel">
+      const { useState, useEffect, useCallback, useRef } = React;
+
+      // --- START OF TYPES ---
+      
+      // Extend the Window interface to include custom properties
+      window.JSONBIN_BIN_ID = window.JSONBIN_BIN_ID || "";
+      window.JSONBIN_SECRET_KEY = window.JSONBIN_SECRET_KEY || "";
+
+
+      // --- START OF CONSTANTS ---
+      const PRIZES = [
+        { id: 1, name: 'DESIGN', emoji: '✨' },
+        { id: 2, name: 'SHADOW LINE', emoji: '🪄' },
+        { id: 3, name: 'FIO A FIO', emoji: '💎' },
+        { id: 4, name: 'PODE ESCOLHER', emoji: '🤔' },
+        { id: 5, name: 'EU DECIDO', emoji: '👑' },
+      ];
+
+      const PRIZES_SEQUENCE = [
+        'DESIGN', 'FIO A FIO', 'SHADOW LINE', 'DESIGN', 'FIO A FIO',
+        'SHADOW LINE', 'DESIGN', 'PODE ESCOLHER', 'FIO A FIO', 'DESIGN',
+        'SHADOW LINE', 'DESIGN', 'FIO A FIO', 'SHADOW LINE', 'DESIGN',
+        'FIO A FIO', 'PODE ESCOLHER', 'DESIGN', 'SHADOW LINE', 'EU DECIDO'
+      ];
+
+      const SPIN_DURATION_MS = 4200;
+      const ADMIN_PASSWORD = "adm0832";
+      const JSONBIN_BIN_ID = window.JSONBIN_BIN_ID;
+      const JSONBIN_SECRET_KEY = window.JSONBIN_SECRET_KEY;
+      
+
+      // --- START OF SERVICES ---
+      const API_URL = `https://api.jsonbin.io/v3/b/${JSONBIN_BIN_ID}`;
+
+      const fetchRemoteState = async () => {
+        const response = await fetch(`${API_URL}/latest`, {
+          headers: { 'X-Master-Key': JSONBIN_SECRET_KEY },
+        });
+
+        if (!response.ok) {
+          const errorText = await response.text();
+          throw new Error(`Error fetching remote data: ${response.status} - ${errorText}`);
+        }
+
+        const data = await response.json();
+        const latestData = data.record;
+        
+        return {
+          currentIndex: latestData.currentIndex || 0,
+        };
+      };
+
+      const updateRemoteState = async (dataToSave) => {
+        const response = await fetch(API_URL, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Master-Key': JSONBIN_SECRET_KEY,
+          },
+          body: JSON.stringify(dataToSave),
+        });
+
+        if (!response.ok) {
+          const errorText = await response.text();
+          throw new Error(`Error saving remote data: ${response.status} - ${errorText}`);
+        }
+      };
+
+
+      // --- START OF SPINNER MARKER COMPONENT ---
+      const SpinnerMarker = () => {
+        return (
+          <div className="absolute -top-3 md:-top-4 left-1/2 -translate-x-1/2 z-10 animate-marker-pulse">
+            <svg width="40" height="56" viewBox="0 0 40 56" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="marker-gold-grad" x1="50%" y1="0%" x2="50%" y2="100%">
+                  <stop offset="0%" stopColor="#FFF8E6" />
+                  <stop offset="50%" stopColor="#FFD95A" />
+                  <stop offset="100%" stopColor="#D4AF37" />
+                </linearGradient>
+              </defs>
+              <path d="M20 56L40 20L20 0L0 20L20 56Z" fill="#111" />
+              <path d="M20 52L36 20L20 4L4 20L20 52Z" fill="url(#marker-gold-grad)" />
+            </svg>
+          </div>
+        );
+      };
+
+
+      // --- START OF SPINNER WHEEL COMPONENT ---
+      const SpinnerWheel = ({ prizes, rotation, spinDuration, onAdminTrigger }) => {
+        const longPressTimer = useRef(null);
+
+        const handleInteractionStart = () => {
+          longPressTimer.current = window.setTimeout(() => {
+            onAdminTrigger();
+          }, 1500);
+        };
+
+        const handleInteractionEnd = () => {
+          if (longPressTimer.current) {
+            clearTimeout(longPressTimer.current);
+            longPressTimer.current = null;
+          }
+        };
+
+        const numPrizes = prizes.length;
+        const anglePerSegment = 360 / numPrizes;
+        const radius = 160;
+        const viewBoxSize = radius * 2 + 40;
+
+        const getCoordinatesForAngle = (angle, r = radius) => {
+          const rad = (angle * Math.PI) / 180;
+          return [r * Math.cos(rad), r * Math.sin(rad)];
+        };
+
+        return (
+          <div
+            className="relative w-[360px] h-[360px] md:w-[450px] md:h-[450px] transition-transform"
+            style={{
+              transform: `rotate(${rotation}deg)`,
+              transitionProperty: 'transform',
+              transitionDuration: `${spinDuration}ms`,
+              transitionTimingFunction: 'cubic-bezier(0.25, 0.1, 0.25, 1)',
+              filter: 'drop-shadow(0px 10px 15px rgba(0,0,0,0.5))'
+            }}
+          >
+            <svg
+              viewBox={`-${viewBoxSize / 2} -${viewBoxSize / 2} ${viewBoxSize} ${viewBoxSize}`}
+              className="w-full h-full"
+            >
+              <defs>
+                <radialGradient id="gold-grad" cx="50%" cy="50%" r="50%" fx="50%" fy="50%">
+                  <stop offset="0%" stopColor="#fff"/>
+                  <stop offset="50%" stopColor="#FFD700"/>
+                  <stop offset="95%" stopColor="#A67C00"/>
+                  <stop offset="100%" stopColor="#664C00"/>
+                </radialGradient>
+                <radialGradient id="black-grad" cx="50%" cy="50%" r="50%" fx="50%" fy="50%">
+                  <stop offset="0%" stopColor="#555"/>
+                  <stop offset="60%" stopColor="#222"/>
+                  <stop offset="100%" stopColor="#000"/>
+                </radialGradient>
+                <radialGradient id="hub-grad" cx="50%" cy="50%" r="50%" fx="50%" fy="50%">
+                  <stop offset="0%" stopColor="#fff"/>
+                  <stop offset="60%" stopColor="rgba(255,255,255,0.2)"/>
+                  <stop offset="100%" stopColor="rgba(255,255,255,0)"/>
+                </radialGradient>
+              </defs>
+              <circle cx="0" cy="0" r={radius + 15} fill="#111" />
+              <circle cx="0" cy="0" r={radius + 10} fill="url(#gold-grad)" stroke="#fff" strokeWidth="0.5" strokeOpacity="0.3" />
+              <circle cx="0" cy="0" r={radius + 8} fill="transparent" stroke="#000" strokeWidth="1" strokeOpacity="0.5" />
+              <g>
+                {prizes.map((prize, index) => {
+                  const startAngle = index * anglePerSegment;
+                  const [startX, startY] = getCoordinatesForAngle(startAngle);
+                  const [endX, endY] = getCoordinatesForAngle(startAngle + anglePerSegment);
+                  const pathData = `M 0 0 L ${startX} ${startY} A ${radius} ${radius} 0 0 1 ${endX} ${endY} Z`;
+                  
+                  const isGold = index % 2 === 0;
+                  const textColor = isGold ? '#1a1a1a' : '#FFD700';
+                  const nameParts = prize.name.split(' ');
+                  const textAngle = startAngle + anglePerSegment / 2;
+                  
+                  return (
+                    <g key={prize.id}>
+                      <path d={pathData} fill={isGold ? 'url(#gold-grad)' : 'url(#black-grad)'} stroke="#0b0b0b" strokeWidth="1.6" />
+                      <g transform={`rotate(${textAngle})`}>
+                        <text y={-radius * 0.65} transform="rotate(90)" fill={textColor} textAnchor="middle" dominantBaseline="middle" fontWeight="bold" fontSize="16" fontFamily="Arial, Helvetica, sans-serif" style={{ userSelect: 'none', textShadow: isGold ? '0.5px 0.5px 1px rgba(0,0,0,0.6)' : '0 0 5px rgba(255,215,0,0.5)' }}>
+                          {nameParts.length > 1 ? (
+                            <>
+                              <tspan x="0" dy="-0.6em">{nameParts[0]}</tspan>
+                              <tspan x="0" dy="1.2em">{nameParts.slice(1).join(' ')}</tspan>
+                            </>
+                          ) : (
+                            <tspan>{prize.name}</tspan>
+                          )}
+                        </text>
+                      </g>
+                    </g>
+                  );
+                })}
+              </g>
+              <g 
+                onMouseDown={handleInteractionStart} 
+                onMouseUp={handleInteractionEnd} 
+                onMouseLeave={handleInteractionEnd}
+                onTouchStart={handleInteractionStart}
+                onTouchEnd={handleInteractionEnd}
+                style={{ cursor: 'pointer' }}
+              >
+                  <circle cx="0" cy="0" r={radius * 0.20} fill="transparent" />
+                  <circle cx="0" cy="0" r={radius * 0.18} fill="#111" style={{ pointerEvents: 'none' }} />
+                  <circle cx="0" cy="0" r={radius * 0.15} fill="url(#gold-grad)" style={{ pointerEvents: 'none' }} />
+                  <circle cx="0" cy="0" r={radius * 0.12} fill="url(#hub-grad)" style={{ pointerEvents: 'none' }} />
+                  <circle cx="0" cy="0" r={radius * 0.05} fill="#b80000" stroke="gold" strokeWidth="1" style={{ pointerEvents: 'none' }} />
+              </g>
+            </svg>
+          </div>
+        );
+      };
+
+
+      // --- START OF PRIZE MODAL COMPONENT ---
+      const PrizeModal = ({ isOpen, prize, onClose }) => {
+        if (!isOpen || !prize) return null;
+
+        return (
+          <div className="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50 p-4" onClick={onClose} role="dialog" aria-modal="true">
+            <div className="relative bg-gradient-to-br from-gray-900 to-black rounded-2xl shadow-2xl p-8 text-center border-2 border-amber-500 animate-fade-in-scale w-full max-w-sm" onClick={(e) => e.stopPropagation()}>
+              <p className="text-2xl text-gray-400 mb-2">Parabéns!</p>
+              <div className="text-8xl my-6 animate-bounce">{prize.emoji}</div>
+              <h2 className="text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-yellow-500 to-amber-400 mb-6" style={{ textShadow: '0 0 12px rgba(255,215,0,0.25)' }}>
+                {prize.name}
+              </h2>
+              <button onClick={onClose} className="w-full px-6 py-3 text-lg font-semibold text-white bg-gray-700 rounded-lg shadow-md hover:bg-gray-600 focus:outline-none focus:ring-4 focus:ring-gray-500 focus:ring-opacity-50 transition-colors duration-300">
+                Fechar
+              </button>
+            </div>
+          </div>
+        );
+      };
+
+
+      // --- START OF PASSWORD MODAL COMPONENT ---
+      const PasswordModal = ({ isOpen, onClose, onSuccess }) => {
+        const [password, setPassword] = useState('');
+        const [error, setError] = useState('');
+
+        if (!isOpen) return null;
+
+        const handleSubmit = () => {
+          if (password === ADMIN_PASSWORD) {
+            setError('');
+            setPassword('');
+            onSuccess();
+          } else {
+            setError('Senha incorreta.');
+            setPassword('');
+          }
+        };
+
+        const handleClose = () => {
+          setPassword('');
+          setError('');
+          onClose();
+        };
+        
+        const handleKeyPress = (e) => {
+            if (e.key === 'Enter') {
+                handleSubmit();
+            }
+        };
+
+        return (
+          <div className="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50 p-4" onClick={handleClose} role="dialog" aria-modal="true">
+            <div className="relative bg-gradient-to-br from-gray-900 to-black rounded-2xl shadow-2xl p-8 text-center border-2 border-amber-500 animate-fade-in-scale w-full max-w-sm" onClick={(e) => e.stopPropagation()}>
+              <h3 className="text-2xl font-bold text-white mb-4">Acesso Administrativo</h3>
+              <input 
+                type="password" 
+                placeholder="Digite a senha" 
+                value={password} 
+                onChange={(e) => setPassword(e.target.value)} 
+                onKeyPress={handleKeyPress}
+                className="w-full px-4 py-3 bg-gray-800 text-white border border-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 mb-2 text-center" 
+                aria-label="Senha de administrador"
+              />
+              {error && <p className="text-red-400 text-sm mb-4" role="alert">{error}</p>}
+              <div className="flex justify-center gap-4 mt-4">
+                <button onClick={handleSubmit} className="px-6 py-2 text-lg font-semibold text-black bg-gradient-to-br from-amber-400 to-yellow-500 rounded-lg shadow-md hover:from-amber-500 hover:to-yellow-600 focus:outline-none focus:ring-4 focus:ring-yellow-400 transition-all duration-300">Entrar</button>
+                <button onClick={handleClose} className="px-6 py-2 text-lg font-semibold text-white bg-gray-700 rounded-lg shadow-md hover:bg-gray-600 focus:outline-none focus:ring-4 focus:ring-gray-500 transition-colors duration-300">Cancelar</button>
+              </div>
+            </div>
+          </div>
+        );
+      };
+
+
+      // --- START OF ADMIN PANEL COMPONENT ---
+      const AdminPanel = ({ isOpen, prizes, selectedPrize, onSelectPrize, onClose }) => {
+        if (!isOpen) return null;
+
+        return (
+          <div className="fixed inset-0 bg-black bg-opacity-80 flex items-center justify-center z-50 p-4" role="dialog" aria-modal="true">
+            <div className="relative bg-gradient-to-br from-gray-900 via-gray-900 to-black rounded-2xl shadow-2xl p-6 border-2 border-amber-500 animate-fade-in-scale w-full max-w-md">
+              <h3 className="text-2xl font-bold text-white mb-4 text-center">Painel do Administrador</h3>
+              <p className="text-gray-400 mb-6 text-center">Selecione o prêmio para o próximo giro.</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {prizes.map((prize) => (
+                  <button
+                    key={prize.id}
+                    onClick={() => onSelectPrize(prize)}
+                    className={`w-full px-4 py-3 text-base font-semibold text-white rounded-lg shadow-md transition-all duration-200 focus:outline-none focus:ring-4 focus:ring-opacity-50 ${
+                      selectedPrize?.id === prize.id
+                        ? 'bg-amber-600 ring-amber-400'
+                        : 'bg-gray-700 hover:bg-gray-600 ring-gray-500'
+                    }`}
+                  >
+                    {prize.emoji} {prize.name}
+                  </button>
+                ))}
+              </div>
+              <div className="mt-6 text-center">
+                  <button onClick={onClose} className="px-8 py-3 text-lg font-semibold text-black bg-gradient-to-br from-amber-400 to-yellow-500 rounded-lg shadow-md hover:from-amber-500 hover:to-yellow-600 focus:outline-none focus:ring-4 focus:ring-yellow-400 transition-all duration-300">
+                      Fechar Painel
+                  </button>
+              </div>
+            </div>
+          </div>
+        );
+      };
+
+      // --- START OF APP COMPONENT ---
+      const App = () => {
+        const [rotation, setRotation] = useState(0);
+        const [isSpinning, setIsSpinning] = useState(false);
+        const [currentIndex, setCurrentIndex] = useState(0);
+
+        const [isPrizeModalOpen, setIsPrizeModalOpen] = useState(false);
+        const [wonPrize, setWonPrize] = useState(null);
+
+        const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
+        const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false);
+        const [nextPrize, setNextPrize] = useState(null);
+
+        const [isLoading, setIsLoading] = useState(true);
+        const [error, setError] = useState(null);
+
+        const fetchIndex = useCallback(async () => {
+          try {
+            setError(null);
+            setIsLoading(true);
+            const remoteState = await fetchRemoteState();
+            setCurrentIndex(remoteState.currentIndex);
+          } catch (err) {
+            setError(err instanceof Error ? err.message : 'Failed to fetch remote state.');
+            console.error(err);
+          } finally {
+            setIsLoading(false);
+          }
+        }, []);
+
+        useEffect(() => {
+          fetchIndex();
+        }, [fetchIndex]);
+
+        const handleSpinClick = async () => {
+          if (isSpinning || isLoading) return;
+
+          setIsSpinning(true);
+
+          let winningPrizeName;
+          let winningIndexInSequence = currentIndex;
+
+          if (nextPrize) {
+            winningPrizeName = nextPrize.name;
+          } else {
+            // Re-fetch index right before spin for accuracy
+            try {
+              const remoteState = await fetchRemoteState();
+              winningIndexInSequence = remoteState.currentIndex;
+              setCurrentIndex(remoteState.currentIndex);
+            } catch (err) {
+               setError('Falha ao sincronizar antes de girar. Tente novamente.');
+               setIsSpinning(false);
+               return;
+            }
+            winningPrizeName = PRIZES_SEQUENCE[winningIndexInSequence % PRIZES_SEQUENCE.length];
+          }
+          
+          const prizeDetails = PRIZES.find(p => p.name === winningPrizeName);
+          const prizeDisplayIndex = PRIZES.findIndex(p => p.name === winningPrizeName);
+
+          if (!prizeDetails || prizeDisplayIndex < 0) {
+            setError('Ocorreu um erro ao determinar o prêmio.');
+            setIsSpinning(false);
+            return;
+          }
+
+          setWonPrize(prizeDetails);
+
+          const segmentAngle = 360 / PRIZES.length;
+          const fullRotations = 5;
+
+          const markerAngle = 270;
+          const prizeCenterAngle = prizeDisplayIndex * segmentAngle + (segmentAngle / 2);
+          const angleToWin = markerAngle - prizeCenterAngle;
+          
+          const currentAngle = rotation % 360;
+          let rotationDifference = angleToWin - currentAngle;
+          if (rotationDifference < 0) {
+             rotationDifference += 360;
+          }
+          
+          const totalRotation = (360 * fullRotations) + rotationDifference;
+
+          setRotation(rotation + totalRotation);
+
+          setTimeout(() => {
+            setIsSpinning(false);
+            setIsPrizeModalOpen(true);
+
+            if (!nextPrize) {
+              const nextIndexInSequence = winningIndexInSequence + 1;
+              updateRemoteState({ currentIndex: nextIndexInSequence })
+                .then(() => setCurrentIndex(nextIndexInSequence))
+                .catch(err => {
+                  setError('Failed to update remote state.');
+                  console.error(err);
+                });
+            }
+
+            setNextPrize(null);
+          }, SPIN_DURATION_MS);
+        };
+
+        return (
+          <div className="flex flex-col items-center justify-center min-h-screen bg-black text-white p-4 animated-bg" style={{ background: 'radial-gradient(circle at center, #070707 0%, #000 100%)' }}>
+              <header className="text-center mb-8">
+                  <h1 className="text-4xl md:text-6xl font-bold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-yellow-500 to-amber-400 animate-title-glow">
+                      Dannilo Sobrancelhas
+                  </h1>
+                  <p className="text-lg text-amber-100 opacity-80 mt-2">Gire e ganhe um novo olhar</p>
+                  {isLoading && <p className="text-amber-300 animate-pulse mt-2">Sincronizando...</p>}
+                  {error && <p className="text-red-400 mt-2">Erro: {error}</p>}
+              </header>
+              
+              <main className="relative flex flex-col items-center justify-center w-full max-w-lg mx-auto">
+                  <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100%-20px)] h-[calc(100%-20px)] md:w-[calc(100%-40px)] md:h-[calc(100%-40px)] pointer-events-none casino-lights" aria-hidden="true"></div>
+                  <SpinnerMarker />
+                  <SpinnerWheel 
+                    prizes={PRIZES} 
+                    rotation={rotation} 
+                    spinDuration={isSpinning ? SPIN_DURATION_MS : 0}
+                    onAdminTrigger={() => setIsPasswordModalOpen(true)}
+                  />
+              </main>
+
+              <footer className="mt-8 text-center flex flex-col items-center">
+                  <button
+                      onClick={handleSpinClick}
+                      disabled={isSpinning || isLoading}
+                      className="px-10 py-4 text-xl font-bold text-black bg-gradient-to-br from-amber-400 to-yellow-500 rounded-full shadow-lg hover:from-amber-500 hover:to-yellow-600 focus:outline-none focus:ring-4 focus:ring-yellow-400 focus:ring-opacity-70 transition-all duration-300 ease-in-out disabled:bg-gray-600 disabled:text-gray-400 disabled:cursor-not-allowed transform disabled:scale-100 animate-button-pulse"
+                  >
+                      {isLoading ? 'Sincronizando...' : isSpinning ? 'Girando...' : 'GIRAR'}
+                  </button>
+              </footer>
+              
+              <PrizeModal
+                  isOpen={isPrizeModalOpen}
+                  prize={wonPrize}
+                  onClose={() => setIsPrizeModalOpen(false)}
+              />
+              <PasswordModal
+                  isOpen={isPasswordModalOpen}
+                  onClose={() => setIsPasswordModalOpen(false)}
+                  onSuccess={() => {
+                      setIsPasswordModalOpen(false);
+                      setIsAdminPanelOpen(true);
+                  }}
+              />
+              <AdminPanel
+                  isOpen={isAdminPanelOpen}
+                  prizes={PRIZES}
+                  selectedPrize={nextPrize}
+                  onSelectPrize={(prize) => {
+                      setNextPrize(prize);
+                      setIsAdminPanelOpen(false);
+                  }}
+                  onClose={() => setIsAdminPanelOpen(false)}
+              />
+          </div>
+        );
+      };
+
+      // --- RENDER THE APP ---
+      const rootElement = document.getElementById('root');
+      if (!rootElement) {
+        throw new Error("Could not find root element to mount to");
+      }
+      const root = ReactDOM.createRoot(rootElement);
+      root.render(
+        <React.StrictMode>
+          <App />
+        </React.StrictMode>
+      );
+    </script>
+</body>
+</html>
